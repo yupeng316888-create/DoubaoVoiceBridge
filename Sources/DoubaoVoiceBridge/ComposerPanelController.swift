@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import os.log
 
 final class DictationPanel: NSPanel {
@@ -103,6 +104,7 @@ final class ComposerPanelController: NSWindowController, NSTextViewDelegate {
     private var lastLoggedLength = -1
     private var lastLoggedMarkedState = false
     private var isWaitingForFinalTranscript = false
+    private var preparingInputMethod = false
     private var acceptsTranscriptUpdates = false
 
     init() {
@@ -130,13 +132,14 @@ final class ComposerPanelController: NSWindowController, NSTextViewDelegate {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func begin(targetDescription: String, releaseInstruction: String) {
+    func begin(targetDescription: String, releaseInstruction: String, prepareInputMethod: Bool = false) {
         sessionID = UUID()
         cancelSettleTimer()
         textView.string = ""
         lastLoggedLength = -1
         lastLoggedMarkedState = false
         isWaitingForFinalTranscript = false
+        preparingInputMethod = prepareInputMethod
         acceptsTranscriptUpdates = true
         textView.isEditable = true
         lastTextChangeAt = Date()
@@ -154,9 +157,11 @@ final class ComposerPanelController: NSWindowController, NSTextViewDelegate {
         logger.notice(
             "Composer ready session=\(self.shortSessionID, privacy: .public) textWidth=\(self.textView.frame.width, privacy: .public) containerWidth=\(self.textView.textContainer?.containerSize.width ?? 0, privacy: .public)"
         )
+        if prepareInputMethod { prepareComposerInput(for: sessionID) }
     }
 
     func waitForFinalTranscript() {
+        preparingInputMethod = false
         isWaitingForFinalTranscript = true
         statusLabel.stringValue = "正在等待豆包语音输入法完成识别…"
         statusLabel.textColor = .secondaryLabelColor
@@ -187,6 +192,7 @@ final class ComposerPanelController: NSWindowController, NSTextViewDelegate {
     }
 
     func hide() {
+        preparingInputMethod = false
         isWaitingForFinalTranscript = false
         acceptsTranscriptUpdates = false
         cancelSettleTimer()
@@ -212,12 +218,56 @@ final class ComposerPanelController: NSWindowController, NSTextViewDelegate {
     }
 
     var isReadyForLocalDictation: Bool {
+        !preparingInputMethod && hasFocusedInput
+    }
+
+    private var hasFocusedInput: Bool {
         guard let window else { return false }
         return NSApp.isActive &&
             window.isKeyWindow &&
             window.firstResponder === textView &&
             textView.frame.width > 0 &&
             (textView.textContainer?.containerSize.width ?? 0) > 0
+    }
+
+    private func prepareComposerInput(for session: UUID) {
+        // Reopen the IME's input context in this empty composer. The key
+        // events are addressed only to this process and never enter UU or
+        // the user's local editor.
+        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(95)) { [weak self] in
+            guard let self, self.sessionID == session, self.preparingInputMethod else { return }
+            guard self.hasFocusedInput, !self.hasInput else {
+                self.preparingInputMethod = false
+                return
+            }
+            self.postComposerKey(kVK_ANSI_A)
+            DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(120)) { [weak self] in
+                guard let self, self.sessionID == session, self.preparingInputMethod else { return }
+                guard self.hasFocusedInput, ["", "a", "ａ"].contains(self.textView.string) else {
+                    self.preparingInputMethod = false
+                    return
+                }
+                self.postComposerKey(kVK_Delete)
+                DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(90)) { [weak self] in
+                    guard let self, self.sessionID == session, self.preparingInputMethod else { return }
+                    if self.hasFocusedInput, ["", "a", "ａ"].contains(self.textView.string) {
+                        self.textView.inputContext?.discardMarkedText()
+                        if ["a", "ａ"].contains(self.textView.string) { self.textView.string = "" }
+                    }
+                    self.preparingInputMethod = false
+                    self.logger.notice("Composer input method prepared")
+                }
+            }
+        }
+    }
+
+    private func postComposerKey(_ key: Int) {
+        for down in [true, false] {
+            guard let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(key), keyDown: down) else { continue }
+            event.flags = []
+            event.setIntegerValueField(.eventSourceUserData, value: ControlHoldMonitor.syntheticEventMarker)
+            event.postToPid(getpid())
+        }
     }
 
     func textDidChange(_ notification: Notification) {

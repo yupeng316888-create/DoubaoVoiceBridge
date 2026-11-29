@@ -41,7 +41,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return self.mouseDictationEnabled && app.processIdentifier != ProcessInfo.processInfo.processIdentifier &&
             bundleID != Self.uuRemoteBundleIdentifier &&
             !bundleID.hasPrefix("com.tencent.xinwechat") && !bundleID.hasPrefix("com.tencent.wechat") &&
-            self.coordinator.canBegin && !self.screenshots.isBusy && self.monitor?.isGestureIdle == true
+            self.coordinator.canBeginLocalMouseDictation && !self.screenshots.isBusy && self.monitor?.isGestureIdle == true
     }
     private var mouseDictationEnabled: Bool {
         UserDefaults.standard.bool(forKey: MouseDictationMonitor.preferenceKey)
@@ -90,7 +90,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             localComposerReady: { [weak self] in
                 self?.coordinator.isLocalComposerReady ?? false
             },
-            onBegin: { [weak self] target, trigger in self?.coordinator.begin(target: target, trigger: trigger) },
+            onBegin: { [weak self] target, trigger in
+                guard let self else { return }
+                self.coordinator.begin(
+                    target: target, trigger: trigger,
+                    prepareInputMethod: self.localVoiceKey == .rightCommand
+                )
+            },
             onRelease: { [weak self] in self?.coordinator.controlReleased() },
             onCancel: { [weak self] in self?.coordinator.cancel() }
         )

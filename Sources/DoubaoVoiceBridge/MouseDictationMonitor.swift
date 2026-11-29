@@ -133,6 +133,7 @@ final class MouseDictationMonitor {
             return
         }
         releaseEvent = up
+        down.timestamp = DispatchTime.now().uptimeNanoseconds
         down.post(tap: .cghidEventTap)
         logger.notice("Mouse dictation started")
     }
@@ -171,6 +172,8 @@ final class MouseDictationMonitor {
         }
         if let releaseEvent {
             self.releaseEvent = nil
+            // The matching release was reserved on mouse-down.
+            releaseEvent.timestamp = DispatchTime.now().uptimeNanoseconds
             releaseEvent.post(tap: .cghidEventTap)
             logger.notice("Mouse dictation ended (mouse released: \(mouseReleased, privacy: .public))")
         }

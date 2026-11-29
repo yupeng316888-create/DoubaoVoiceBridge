@@ -41,6 +41,12 @@ final class SessionCoordinator {
         (state == .idle || state == .failed) && !deliveryAwaitingCleanup
     }
 
+    var canBeginLocalMouseDictation: Bool {
+        // The paste keys have finished when delivery clears its target. The
+        // later clipboard restore does not use the keyboard or the editor.
+        canBegin || (state == .delivering && target == nil)
+    }
+
     var isLocalComposerReady: Bool {
         state == .listening && panel.isReadyForLocalDictation
     }
@@ -59,14 +65,21 @@ final class SessionCoordinator {
         return panel
     }
 
-    func begin(target: UURemoteTarget, trigger: UUDictationTrigger = .control) {
+    func begin(
+        target: UURemoteTarget, trigger: UUDictationTrigger = .control,
+        prepareInputMethod: Bool = false
+    ) {
         guard (state == .idle || state == .failed), !deliveryAwaitingCleanup else {
             onStatusChange?("正在恢复剪贴板，请稍候…", false)
             return
         }
         self.target = target
         state = .listening
-        panel.begin(targetDescription: "听写到 UU 远控", releaseInstruction: trigger.releaseInstruction)
+        panel.begin(
+            targetDescription: "听写到 UU 远控",
+            releaseInstruction: trigger.releaseInstruction,
+            prepareInputMethod: prepareInputMethod
+        )
         onStatusChange?("正在听写…\(trigger.releaseInstruction)", false)
     }
 
