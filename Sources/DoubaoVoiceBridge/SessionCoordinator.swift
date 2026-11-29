@@ -1,5 +1,17 @@
 import AppKit
 
+enum UUDictationTrigger {
+    case control
+    case mouse
+
+    var releaseInstruction: String {
+        switch self {
+        case .control: return "松开左 ⌃ 后粘贴到远端"
+        case .mouse: return "松开鼠标左键后粘贴到远端"
+        }
+    }
+}
+
 final class SessionCoordinator {
     enum State: Equatable {
         case idle
@@ -47,15 +59,15 @@ final class SessionCoordinator {
         return panel
     }
 
-    func begin(target: UURemoteTarget) {
+    func begin(target: UURemoteTarget, trigger: UUDictationTrigger = .control) {
         guard (state == .idle || state == .failed), !deliveryAwaitingCleanup else {
             onStatusChange?("正在恢复剪贴板，请稍候…", false)
             return
         }
         self.target = target
         state = .listening
-        panel.begin(targetDescription: "发送到 Mac mini · UU 远控")
-        onStatusChange?("正在听写…松开左 ⌃ 自动发送", false)
+        panel.begin(targetDescription: "听写到 UU 远控", releaseInstruction: trigger.releaseInstruction)
+        onStatusChange?("正在听写…\(trigger.releaseInstruction)", false)
     }
 
     func controlReleased() {

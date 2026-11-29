@@ -38,13 +38,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var mouseDictation = MouseDictationMonitor { [weak self] app in
         guard let self else { return false }
         let bundleID = app.bundleIdentifier?.lowercased() ?? ""
-        return app.processIdentifier != ProcessInfo.processInfo.processIdentifier &&
+        return self.mouseDictationEnabled && app.processIdentifier != ProcessInfo.processInfo.processIdentifier &&
             bundleID != Self.uuRemoteBundleIdentifier &&
             !bundleID.hasPrefix("com.tencent.xinwechat") && !bundleID.hasPrefix("com.tencent.wechat") &&
             self.coordinator.canBegin && !self.screenshots.isBusy && self.monitor?.isGestureIdle == true
     }
     private var mouseDictationEnabled: Bool {
         UserDefaults.standard.bool(forKey: MouseDictationMonitor.preferenceKey)
+    }
+    private var uuMouseDictationEnabled: Bool {
+        UserDefaults.standard.bool(forKey: MouseDictationMonitor.uuPreferenceKey)
     }
     private var statusItem: NSStatusItem?
     private var statusText = "正在启动…"
@@ -87,13 +90,27 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             localComposerReady: { [weak self] in
                 self?.coordinator.isLocalComposerReady ?? false
             },
-            onBegin: { [weak self] target in self?.coordinator.begin(target: target) },
+            onBegin: { [weak self] target, trigger in self?.coordinator.begin(target: target, trigger: trigger) },
             onRelease: { [weak self] in self?.coordinator.controlReleased() },
             onCancel: { [weak self] in self?.coordinator.cancel() }
         )
         self.monitor = monitor
+        mouseDictation.remoteTargetAt = { [weak self] app, point in
+            guard let self, self.uuMouseDictationEnabled, app.bundleIdentifier == Self.uuRemoteBundleIdentifier,
+                  self.coordinator.canBegin, !self.screenshots.isBusy, self.monitor?.isGestureIdle == true else { return nil }
+            let target = UURemoteTarget(application: app)
+            guard target.captureFocusedWindow(), target.containsRemoteScreen(at: point) else {
+                self.logger.notice("UU mouse hold ignored outside a recognized remote display")
+                return nil
+            }
+            return target
+        }
+        mouseDictation.beginRemote = { [weak monitor] target in monitor?.beginMouseHold(target: target) == true }
+        mouseDictation.endRemote = { [weak monitor] commit in monitor?.endMouseHold(commit: commit) }
         monitor.localComposerReadyForRestart = { [weak self] in self?.coordinator.canRestartInEmptyComposer == true }
-        coordinator.physicalHoldOwnsRelease = { [weak monitor] in monitor?.ownsPhysicalFallbackRelease == true }
+        coordinator.physicalHoldOwnsRelease = { [weak monitor] in
+            monitor?.ownsPhysicalFallbackRelease == true || monitor?.mouseOwnsRelease == true
+        }
         monitor.onFallbackAbandoned = { [weak self] in self?.coordinator.cancel(restoreTargetFocus: false) }
         coordinator.onListeningEnded = { [weak monitor] in monitor?.resetAfterSessionEnd() }
         observeUURemoteLifecycle()
@@ -181,6 +198,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mouse.target = self
         mouse.state = mouseDictationEnabled ? .on : .off
         menu.addItem(mouse)
+        let uuMouse = NSMenuItem(title: "在 UU 远控画面长按鼠标左键听写", action: #selector(toggleUUMouseDictation), keyEquivalent: "")
+        uuMouse.target = self
+        uuMouse.state = uuMouseDictationEnabled ? .on : .off
+        menu.addItem(uuMouse)
         menu.addItem(.separator())
 
         let manual = NSMenuItem(title: "手动打开听写框", action: #selector(openComposerManually), keyEquivalent: "")
@@ -232,7 +253,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func toggleMouseDictation() {
         UserDefaults.standard.set(!mouseDictationEnabled, forKey: MouseDictationMonitor.preferenceKey)
-        if mouseDictationEnabled {
+        updateMouseDictationSetting()
+    }
+
+    @objc private func toggleUUMouseDictation() {
+        UserDefaults.standard.set(!uuMouseDictationEnabled, forKey: MouseDictationMonitor.uuPreferenceKey)
+        updateMouseDictationSetting()
+    }
+
+    private func updateMouseDictationSetting() {
+        if mouseDictationEnabled || uuMouseDictationEnabled {
             startMouseDictationIfEnabled()
         } else {
             mouseDictation.stop()
@@ -241,7 +271,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func startMouseDictationIfEnabled() {
-        if mouseDictationEnabled && !mouseDictation.start() {
+        if (mouseDictationEnabled || uuMouseDictationEnabled) && !mouseDictation.start() {
             setStatus("鼠标听写需要辅助功能与输入监控权限", isError: true)
         }
     }

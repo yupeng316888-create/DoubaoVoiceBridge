@@ -47,6 +47,16 @@ enum SelfTests {
         }
 
         do {
+            var state = HoldGestureState()
+            check(state.handle(.mouseThresholdReached), [.beginDictation], "UU mouse hold starts listening")
+            check(state.handle(.mouseThresholdReached), [.suppress], "UU mouse hold starts once")
+            state.reset()
+            _ = state.handle(.controlDown(targetAvailable: true))
+            check(state.handle(.mouseThresholdReached), [.passThrough], "mouse cannot replace pending Control hold")
+            check(state.phase, .pending, "pending Control hold preserved")
+        }
+
+        do {
             let flagsMask = CGEventMask(1) << CGEventMask(CGEventType.flagsChanged.rawValue)
             let uu = InstalledEventTap(
                 processIdentifier: 100,

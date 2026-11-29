@@ -198,12 +198,13 @@ final class ControlHoldMonitor {
     private let handsFree = HandsFreeShortcutSession()
     private let targetProvider: () -> UURemoteTarget?
     private let localComposerReady: () -> Bool
-    private let onBegin: (UURemoteTarget) -> Void
+    private let onBegin: (UURemoteTarget, UUDictationTrigger) -> Void
     private let onRelease: () -> Void
     private let onCancel: () -> Void
     private let logger = Logger(subsystem: "com.lyp.DoubaoVoiceBridge", category: "control")
 
     private var gesture = HoldGestureState()
+    private(set) var mouseOwnsRelease = false
     private var target: UURemoteTarget?
     private var activationWorkItem: DispatchWorkItem?
     private var syntheticDownWorkItem: DispatchWorkItem?
@@ -247,7 +248,7 @@ final class ControlHoldMonitor {
         localVoiceKey: LocalVoiceKey = .leftControl,
         targetProvider: @escaping () -> UURemoteTarget?,
         localComposerReady: @escaping () -> Bool,
-        onBegin: @escaping (UURemoteTarget) -> Void,
+        onBegin: @escaping (UURemoteTarget, UUDictationTrigger) -> Void,
         onRelease: @escaping () -> Void,
         onCancel: @escaping () -> Void
     ) {
@@ -424,7 +425,7 @@ final class ControlHoldMonitor {
         fallbackWork = nil
         logger.notice("Opening local composer for native physical Control hold")
         let ticket = fallbackRearm.begin()
-        onBegin(target)
+        onBegin(target, .control)
         let deadline = ProcessInfo.processInfo.systemUptime + 0.75
         scheduleFallbackRearm(ticket: ticket, focusDeadline: deadline, delay: 0.03)
     }
@@ -537,6 +538,7 @@ final class ControlHoldMonitor {
         if marker == Self.syntheticEventMarker || marker == HandsFreeShortcutSession.eventMarker {
             return Unmanaged.passUnretained(event)
         }
+        if mouseOwnsRelease { return Unmanaged.passUnretained(event) }
 
         let keyCode = event.getIntegerValueField(.keyboardEventKeycode)
         let leftEvent = type == .flagsChanged && keyCode == Self.leftControlKeyCode
@@ -648,7 +650,31 @@ final class ControlHoldMonitor {
         _ = gesture.handle(.thresholdReached)
         target.captureFocusedWindow()
         logger.notice("Long-press threshold reached; opening local composer")
-        onBegin(target)
+        beginLocalDictation(target: target, trigger: .control)
+    }
+
+    func beginMouseHold(target: UURemoteTarget) -> Bool {
+        guard activeTapLocation != nil, isGestureIdle, target.stillMatchesFocusedWindow(),
+              targetProvider()?.processIdentifier == target.processIdentifier else { return false }
+        guard gesture.handle(.mouseThresholdReached) == [.beginDictation] else { return false }
+        mouseOwnsRelease = true
+        self.target = target
+        beginLocalDictation(target: target, trigger: .mouse)
+        return true
+    }
+
+    func endMouseHold(commit: Bool) {
+        guard mouseOwnsRelease else { return }
+        if commit {
+            finishDictationGesture()
+        } else {
+            resetGesture(notifyCancel: false, useNonprintingStop: true)
+            if let onFallbackAbandoned { onFallbackAbandoned() } else { onCancel() }
+        }
+    }
+
+    private func beginLocalDictation(target: UURemoteTarget, trigger: UUDictationTrigger) {
+        onBegin(target, trigger)
         localFocusDeadline = Date().addingTimeInterval(0.75)
         scheduleSyntheticDownCheck(after: 0.03)
     }
@@ -724,7 +750,7 @@ final class ControlHoldMonitor {
             clearFallbackWork()
         }
         guard gesture.phase != .idle else { return }
-        let stillHeld = leftHardwareDown
+        let stillHeld = !mouseOwnsRelease && leftHardwareDown
         resetGesture(notifyCancel: false, useNonprintingStop: useNonprintingStop)
         if stillHeld {
             waitForHeldKeyRelease = true
@@ -808,6 +834,8 @@ final class ControlHoldMonitor {
         syntheticDownAt = nil
         syntheticRoute = nil
         localFocusDeadline = nil
+        if mouseOwnsRelease { rightControl.synchronize(hardwareDown: rightHardwareDown) }
+        mouseOwnsRelease = false
         gesture.reset()
         target = nil
         if notifyCancel && wasDictating { onCancel() }

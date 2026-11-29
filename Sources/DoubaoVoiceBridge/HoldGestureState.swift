@@ -12,6 +12,7 @@ enum HoldGestureInput {
     case controlUp
     case otherInput
     case thresholdReached
+    case mouseThresholdReached
 }
 
 enum HoldGestureEffect: Equatable {
@@ -41,6 +42,10 @@ struct HoldGestureState {
             phase = .dictating
             return [.beginDictation]
 
+        case (.idle, .mouseThresholdReached):
+            phase = .dictating
+            return [.beginDictation]
+
         case (.pending, .otherInput):
             phase = .passthrough
             return [.synthesizeControlDown, .passThrough]
@@ -62,7 +67,7 @@ struct HoldGestureState {
         case (.idle, .controlUp), (.idle, .thresholdReached),
              (.pending, .controlDown), (.dictating, .controlDown),
              (.dictating, .thresholdReached), (.passthrough, .controlDown),
-             (.passthrough, .thresholdReached):
+             (.passthrough, .thresholdReached), (_, .mouseThresholdReached):
             return phase == .dictating ? [.suppress] : [.passThrough]
         }
     }
