@@ -3,7 +3,7 @@
 一个轻量的 macOS 菜单栏工具，通过 UU 远程把本机的**语音文字和截图**粘贴到另一台 Mac 的输入框。适用于 MacBook、Mac mini 等 Mac 之间的远程输入。
 
 - **语音**：在 UU 远控窗口中，按住左 `Control` 说话，松开后自动粘贴识别文字。
-- **鼠标听写**：从源码构建后，可在菜单栏开启本机输入框和 UU 远控画面的左键长按听写。
+- **鼠标听写**：可在菜单栏开启本机输入框和 UU 远控画面的左键长按听写。
 - **截图**：在本机按 `Option + Shift + S` 框选，完成后自动切回 UU，等待图片同步并粘贴。
 - **只粘贴，不发送**：不会自动按回车，也不会点击聊天应用的发送按钮。
 
@@ -11,7 +11,7 @@
 
 ## 下载与安装
 
-在 [最新版本](https://github.com/yupeng316888-create/DoubaoVoiceBridge/releases/latest) 下载 `DoubaoVoiceBridge-v2.4.8-universal.zip`。更新前先从菜单栏退出旧版“远控听写”，解压后用新版替换“应用程序”中的同名应用。
+在 [最新版本](https://github.com/yupeng316888-create/DoubaoVoiceBridge/releases/latest) 下载 `DoubaoVoiceBridge-v2.5.0-universal.zip`。更新前先从菜单栏退出旧版“远控听写”，解压后用新版替换“应用程序”中的同名应用。新版的两个鼠标听写开关默认关闭，可按需要分别开启。
 
 ### 远控语音没有出字，或松手后一直等待
 
@@ -32,7 +32,7 @@ v2.4.8 是 Apple Silicon 和 Intel 通用应用。语音修复已在 Apple Silic
 
 - macOS 13 或更高版本；MacBook、Mac mini 均可作为控制端。
 - 两台 Mac 已通过 UU 远程连接，且可以同步剪贴板。
-- 语音功能需要豆包输入法和本机麦克风。UU 里可以按住左 `Control`，源码构建版也可以开启鼠标左键长按。豆包的长按键可使用左 `Control`、`Fn` 或右 `Command`。
+- 语音功能需要豆包输入法和本机麦克风。UU 里可以按住左 `Control`，也可以开启鼠标左键长按。豆包的长按键可使用左 `Control`、`Fn` 或右 `Command`。
 - 远端输入框必须支持对应内容；图片粘贴需要支持图片附件的编辑器。
 
 在“系统设置 → 隐私与安全性”中为**远控听写**开启：
@@ -59,7 +59,7 @@ v2.4.8 是 Apple Silicon 和 Intel 通用应用。语音修复已在 Apple Silic
 
 如果本机豆包已设为右 Command，只需执行 `defaults write com.lyp.DoubaoVoiceBridge localVoiceKey -string rightCommand` 并重新打开远控听写。
 
-### 本机鼠标听写（源码构建版）
+### 本机鼠标听写（v2.5.0 起）
 
 1. 在豆包输入法的「语音输入」设置里，将长按模式的快捷键设为右 `Command`。
 2. 在菜单栏「远控听写」里勾选「在本机输入框长按鼠标左键听写」。首次使用需要辅助功能和输入监控权限。
@@ -67,7 +67,7 @@ v2.4.8 是 Apple Silicon 和 Intel 通用应用。语音修复已在 Apple Silic
 
 单击、拖动选字和键盘右 `Command` 仍可照常使用。此手势适用于 macOS 能识别的本机普通输入框。
 
-### UU 远控鼠标听写（源码构建版）
+### UU 远控鼠标听写（v2.5.0 起）
 
 1. 确认现有的 UU 左 `Control` 听写可用。在控制端的菜单栏「远控听写」里勾选「在 UU 远控画面长按鼠标左键听写」。
 2. 把鼠标放在远端输入框里，按住左键约半秒，看到本机听写框后说话。
