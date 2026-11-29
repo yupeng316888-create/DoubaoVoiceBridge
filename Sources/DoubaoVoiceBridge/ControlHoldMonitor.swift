@@ -973,7 +973,7 @@ final class HandsFreeShortcutSession {
 
 /// Doubao observes the shortcut at HID. Block only our marked voice key
 /// at the session boundary before it can reach other applications.
-private final class SyntheticVoiceKeyFilter {
+final class SyntheticVoiceKeyFilter {
     private let key: LocalVoiceKey
     private let location: CGEventTapLocation
     private let placement: CGEventTapPlacement

@@ -3,6 +3,7 @@
 一个轻量的 macOS 菜单栏工具，通过 UU 远程把本机的**语音文字和截图**粘贴到另一台 Mac 的输入框。适用于 MacBook、Mac mini 等 Mac 之间的远程输入。
 
 - **语音**：在 UU 远控窗口中，按住左 `Control` 说话，松开后自动粘贴识别文字。
+- **本机鼠标听写**：从源码构建后，可在菜单栏开启输入框内的左键长按听写。
 - **截图**：在本机按 `Option + Shift + S` 框选，完成后自动切回 UU，等待图片同步并粘贴。
 - **只粘贴，不发送**：不会自动按回车，也不会点击聊天应用的发送按钮。
 
@@ -57,6 +58,14 @@ v2.4.8 是 Apple Silicon 和 Intel 通用应用。语音修复已在 Apple Silic
 要分开两种用途，在豆包设置的「语音输入 → 长按模式」选 Fn，然后执行 `defaults write com.lyp.DoubaoVoiceBridge localVoiceKey -string fn` 并重新打开远控听写。这样本机长按 Fn 说话，UU 窗口内长按左 Control 说话。实体键盘需要能向 macOS 上报独立的 Fn 键，才能在本机直接用 Fn。
 
 如果本机豆包已设为右 Command，只需执行 `defaults write com.lyp.DoubaoVoiceBridge localVoiceKey -string rightCommand` 并重新打开远控听写。
+
+### 本机鼠标听写（源码构建版）
+
+1. 在豆包输入法的「语音输入」设置里，将长按模式的快捷键设为右 `Command`。
+2. 在菜单栏「远控听写」里勾选「在本机输入框长按鼠标左键听写」。首次使用需要辅助功能和输入监控权限。
+3. 在本机可编辑的输入框内按住鼠标左键约半秒，等豆包开始听写后说话。松开左键，识别文字会填入当前输入框。
+
+单击、拖动选字和键盘右 `Command` 仍可照常使用。此手势适用于 macOS 能识别的本机普通输入框，UU 远控请继续使用左 `Control`。
 
 ## 截图输入
 

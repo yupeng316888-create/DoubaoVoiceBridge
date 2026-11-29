@@ -35,6 +35,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let coordinator = SessionCoordinator()
     private let screenshots = ScreenshotCoordinator()
     private var monitor: ControlHoldMonitor?
+    private lazy var mouseDictation = MouseDictationMonitor { [weak self] app in
+        guard let self else { return false }
+        let bundleID = app.bundleIdentifier?.lowercased() ?? ""
+        return app.processIdentifier != ProcessInfo.processInfo.processIdentifier &&
+            bundleID != Self.uuRemoteBundleIdentifier &&
+            !bundleID.hasPrefix("com.tencent.xinwechat") && !bundleID.hasPrefix("com.tencent.wechat") &&
+            self.coordinator.canBegin && !self.screenshots.isBusy && self.monitor?.isGestureIdle == true
+    }
+    private var mouseDictationEnabled: Bool {
+        UserDefaults.standard.bool(forKey: MouseDictationMonitor.preferenceKey)
+    }
     private var statusItem: NSStatusItem?
     private var statusText = "正在启动…"
     private var statusIsError = false
@@ -90,7 +101,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         startMonitorOrRequestPermissions(promptIfNeeded: true)
         screenshots.canStart = { [weak self] in
             guard let self else { return false }
-            return self.coordinator.state == .idle && self.monitor?.isGestureIdle == true
+            return self.coordinator.state == .idle && self.monitor?.isGestureIdle == true && !self.mouseDictation.isRecording
         }
         screenshots.onStatusChange = { [weak self] text, error in self?.setStatus(text, isError: error) }
         screenshots.start()
@@ -106,6 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        mouseDictation.stop()
         monitor?.stop()
         coordinator.prepareForTermination()
         screenshots.prepareForTermination()
@@ -165,6 +177,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let instruction = NSMenuItem(title: "按住左 ⌃ 说话，松开自动上屏", action: nil, keyEquivalent: "")
         instruction.isEnabled = false
         menu.addItem(instruction)
+        let mouse = NSMenuItem(title: "在本机输入框长按鼠标左键听写", action: #selector(toggleMouseDictation), keyEquivalent: "")
+        mouse.target = self
+        mouse.state = mouseDictationEnabled ? .on : .off
+        menu.addItem(mouse)
         menu.addItem(.separator())
 
         let manual = NSMenuItem(title: "手动打开听写框", action: #selector(openComposerManually), keyEquivalent: "")
@@ -214,6 +230,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         requestRequiredPermissions(forceOpenSettings: true)
     }
 
+    @objc private func toggleMouseDictation() {
+        UserDefaults.standard.set(!mouseDictationEnabled, forKey: MouseDictationMonitor.preferenceKey)
+        if mouseDictationEnabled {
+            startMouseDictationIfEnabled()
+        } else {
+            mouseDictation.stop()
+        }
+        rebuildMenu()
+    }
+
+    private func startMouseDictationIfEnabled() {
+        if mouseDictationEnabled && !mouseDictation.start() {
+            setStatus("鼠标听写需要辅助功能与输入监控权限", isError: true)
+        }
+    }
+
     private func requestRequiredPermissions(forceOpenSettings: Bool = false) {
         let promptKey = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         let options = [promptKey: true] as CFDictionary
@@ -234,6 +266,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             permissionRetryTimer?.invalidate()
             permissionRetryTimer = nil
             setStatus("就绪 · 在 UU 远控中长按左 ⌃", isError: false)
+            startMouseDictationIfEnabled()
         } catch {
             logger.error("Unable to start control monitor: \(error.localizedDescription, privacy: .public)")
             setStatus("需要开启辅助功能与输入监控权限", isError: true)
