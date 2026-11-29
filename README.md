@@ -11,11 +11,24 @@
 
 ## 下载与安装
 
-在 [最新版本](https://github.com/yupeng316888-create/DoubaoVoiceBridge/releases/latest) 下载 `DoubaoVoiceBridge-v2.5.0-universal.zip`。更新前先从菜单栏退出旧版“远控听写”，解压后用新版替换“应用程序”中的同名应用。新版的两个鼠标听写开关默认关闭，可按需要分别开启。
+下载 [2.5.1 macOS 通用安装包](https://github.com/yupeng316888-create/DoubaoVoiceBridge/releases/download/v2.5.1/DoubaoVoiceBridge-v2.5.1-universal.zip)。更新前先从菜单栏退出旧版“远控听写”，解压后用新版替换“应用程序”中的同名应用。首次安装时，两个鼠标听写开关默认关闭，可在菜单栏按需开启。
 
-### 远控语音没有出字，或松手后一直等待
+### 在本机和 UU 之间切换鼠标听写
 
-以下是两台 Mac mini 上已验证的配置。只需在插着麦克风、运行 UU 控制端的 Mac 上做一次。
+2.5.1 修复了 UU 听写后切回本机时，第一次长按左键无法听写的问题。要同时使用本机和 UU 的鼠标听写，请在运行 UU 控制端的 Mac 上按以下方式设置一次。
+
+1. 在豆包输入法的「语音输入」设置中，将「长按模式」设为右 `Command`。
+2. 退出「远控听写」，在终端执行下面这行，再重新打开应用。
+
+   ```sh
+   defaults write com.lyp.DoubaoVoiceBridge localVoiceKey -string rightCommand
+   ```
+
+3. 在菜单栏开启本机和 UU 的左键长按听写。等远端出字后切回本机输入框，直接长按左键说话，松手后文字会填入当前输入框。
+
+### UU 左 Control 听写的备用设置
+
+如果主要通过 UU 左 `Control` 听写，也可沿用已经验证的右 Option 免按模式。设置只需在运行 UU 控制端的 Mac 上做一次。
 
 1. 打开豆包输入法设置 → 语音输入，确认「免按模式」已开启，快捷键为**右 Option**。本机日常使用的「长按模式」可以继续沿用。
 2. 退出“远控听写”，在终端执行下面这行，为远控工具选用豆包的免按模式。
@@ -26,7 +39,7 @@
 
 3. 打开新版“远控听写”，在 UU 里点一下远端输入框，按住**左 Control** 说话，松开后文字会粘贴到该输入框。
 
-v2.4.8 是 Apple Silicon 和 Intel 通用应用。语音修复已在 Apple Silicon Mac mini 实机验证。Intel 已验证构建，仍待实机验证。应用采用 ad-hoc 签名，未经过 Apple 公证。
+安装包同时包含 Apple Silicon 和 Intel 版本。2.5.1 的 UU 到本机 Codex 听写流程已在 Apple Silicon Mac mini 上实测。Intel 已完成构建检查。应用采用 ad-hoc 签名，尚未经过 Apple 公证。
 
 ### 运行要求与权限
 
